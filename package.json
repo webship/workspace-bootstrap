@@ -84,8 +84,10 @@
       ]
     },
     "features": [
-      "features/bootstrap.feature"
-    ]
+      "features/bootstrap.feature",
+      "features/bootstrap-runtimes.feature"
+    ],
+    "featuresSite": "cmd-bootstrap-project.sh ci-bootstrap --install --runtime docker"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
