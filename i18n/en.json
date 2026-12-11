@@ -1,0 +1,9 @@
+[
+  "--install` from a sites folder",
+  ".ddev.site; `--bootstrap 4.6`",
+  "@webship-js/bootstrap-steps in a container, with `bash cmd-bootstrap-project.sh",
+  "` sets up webship-js with the step pack on such a site; on any other project that uses",
+  "`bash cmd-tools-testing.sh",
+  "alerts, notifications, carousels, tooltips, popovers, form states ...) at https://",
+  "the components (a Drupal, WordPress or Joomla site with a theme built on them), `bash cmd-tools-testing.sh"
+]
