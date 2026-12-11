@@ -17,7 +17,9 @@ components.
 The workspace is container-based (DDEV by default): a demo site is a row like any other, so the row
 menus the core draws (start, stop, launch, backup, clone, remove, tests) work on it; what does not
 apply to a static site is listed under
-[What is different from a platform](#what-is-different-from-a-platform).
+[What is different from a platform](#what-is-different-from-a-platform). A demo site is built on DDEV by
+default, and with `--runtime` on Docker Compose, Podman or a Kubernetes cluster: see
+[Runtimes](#runtimes).
 
 The plugin is made from the reference platform plugin,
 [`@webship.co/workspace-wordpress`](https://github.com/webship/workspace-wordpress), and serves its
@@ -83,6 +85,7 @@ tool the workspace already needs; the plugin asks for no command of its own on t
 | `ai/prompts/bootstrap-build-and-test.md`, `bootstrap-scenarios-for-a-site.md` | Two prompts: whole launch commands for a new session |
 | `src/index.ts` | `register(api)`: what the assistant is told about the components here |
 | `features/bootstrap.feature` | Scenarios for the dashboard's own browser suite |
+| `features/bootstrap-runtimes.feature` | A demo site on Docker Compose, Podman and Kubernetes, on the dashboard (each scenario needs a running site of that runtime) |
 
 The `workspacePlugin` block in `package.json` is the manifest the installer reads.
 
@@ -91,8 +94,8 @@ The `workspacePlugin` block in `package.json` is the manifest the installer read
 | | WordPress (the reference) | Bootstrap |
 | --- | --- | --- |
 | What is built | A WordPress site | The components demo site: the `demo-site/` folder of the step pack's repository |
-| Project | `--project-type=wordpress` | `--project-type=php --docroot=site` (`site/4.6` for `--bootstrap 4.6`), no database: the web server serves static pages |
-| Recognised by | The DDEV project type | A file the builder writes: `.ddev/config.bootstrap.yaml` (it also records the version served) |
+| Project | `--project-type=wordpress` | `--project-type=php --docroot=site` (`site/4.6` for `--bootstrap 4.6`), no database: the web server serves static pages (on Docker Compose, Podman and Kubernetes the core's php stack: Apache, and no database service) |
+| Recognised by | The DDEV project type | On DDEV a file the builder writes, `.ddev/config.bootstrap.yaml` (it also records the version served); on another runtime its claim, `platform: bootstrap` in the `x-webship` block of `compose.yaml`, with `bootstrap_version` beside it |
 | Getting the code | `wp core download` | `git clone` of the step pack's repository, in the web container |
 | Accounts | WP-CLI | None: a static site. `--add-users` is taken and adds nothing |
 | Testing | The WordPress pack | The Bootstrap pack, and the tags of the version served; any other site gets it with `--add-steps bootstrap` |
@@ -108,11 +111,13 @@ cd ~/workspace/dev
 bash cmd-bootstrap-project.sh bssite --install                   # the pages of version 5.3
 bash cmd-bootstrap-project.sh bssite46 --install --bootstrap 4.6  # the same pages on version 4.6
 bash cmd-bootstrap-project.sh bssite --install --ref 2.0.x       # a branch or a tag of the step pack
+bash cmd-bootstrap-project.sh bssite --install --runtime docker  # on Docker Compose instead of DDEV
 ```
 
 | Flag | What it does |
 | --- | --- |
-| `--install` | Start the site and check that it answers at `https://<name>.ddev.site` |
+| `--install` | Start the site and check that it answers at its address (`https://<name>.ddev.site` on DDEV, a port of this machine on Docker Compose and Podman, a port of the node on Kubernetes) |
+| `--runtime ddev\|docker\|podman\|kubernetes` | The container runtime to build on (default: DDEV, or `container.runtime` of `settings.yml`); see [Runtimes](#runtimes) |
 | `--bootstrap 5.3\|4.6` | The version of the components to serve (default 5.3) |
 | `--source <git url>` | The repository the demo site is taken from (default: the step pack's) |
 | `--ref <branch or tag>` | A branch or a tag of that repository (default `2.0.x`) |
@@ -148,6 +153,25 @@ bash cmd-tools-testing.sh mysite --run
 The component steps share no phrase with a platform's pack, so the core puts them in the same
 profile; `--remove-steps bootstrap` takes out exactly what `--add-steps` put in.
 
+### Runtimes
+
+The commands are the same on every runtime: the builder speaks DDEV's verbs, and on another runtime
+the core's layer (Webship Workspace 1.0.35 or later, webship/workspace#694, #884) gives each verb its
+meaning there. The demo site gets the core's php stack, Apache serving `site/` (`site/4.6` for
+`--bootstrap 4.6`), with no database service.
+
+| Runtime | The address of the site | Proven with this builder |
+| --- | --- | --- |
+| DDEV (the default) | `https://<name>.ddev.site` | Yes |
+| Docker Compose (`--runtime docker`) | `http://127.0.0.1:<port>`, a free port kept in `compose.yaml` | Yes: the plugin's CI builds a demo site on it (`featuresSite`) and runs `features/bootstrap-runtimes.feature` against it on the dashboard |
+| Podman (`--runtime podman`) | `http://127.0.0.1:<port>` | Taken, as the UIkit builder of the same model is proven there; not yet run with this builder |
+| Kubernetes (`--runtime kubernetes`) | `http://<node address>:<NodePort>` | Taken, as the UIkit builder of the same model is proven there; not yet run with this builder |
+
+A project of the builder is known by DDEV's file on DDEV and by its claim on another runtime, so the
+testing setup (with the tags of the version served), the Users tools (which say there are no
+accounts) and the dashboard's row work the same on each. Lando and Docksal are runtimes of the
+workspace too, not proven with this builder yet: it says so and stops, before anything is made.
+
 ### Users
 
 A static site has no accounts. `cmd-tools-add-users.sh <name> bootstrap` and
@@ -177,6 +201,9 @@ npm run lint    # the TypeScript compiler, no output
 
 CI runs the same on Node.js 24 and 26, checks that every shell script parses, and runs the plugin's
 webship-js features against a dashboard with the plugin installed (the reusable workflow
-`webship/workspace/.github/workflows/plugin-browser-suite.yml`). `tests/fixtures/step-definitions.txt`
+`webship/workspace/.github/workflows/plugin-browser-suite.yml`). The job first builds the demo
+site the manifest names (`featuresSite`: `cmd-bootstrap-project.sh ci-bootstrap --install --runtime docker`),
+so the scenarios of `features/bootstrap-runtimes.feature` tagged `@needs-runtime-docker` drive a real
+demo site on Docker Compose; the Podman and Kubernetes ones run where such a site is. `tests/fixtures/step-definitions.txt`
 holds the step definitions of the step pack at the version the testing hook pins and of webship-js,
 read from their packages: every phrase an AI item shows must match one of them.

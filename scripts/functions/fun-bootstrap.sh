@@ -9,6 +9,15 @@
 # from the demo-site/ folder of the step pack's repository), served by the container's web server.
 # There is no database.
 #
+# The runtimes: a demo site is built on DDEV, or with --runtime on Docker Compose, Podman or a
+# Kubernetes cluster. The commands are the same on each: `ddev <verb>` is DDEV itself on a DDEV
+# project, and on another runtime the core's layer (fun-runtime.sh) gives the verb its meaning
+# there, with its php stack: Apache serves site/ (site/4.6 for 4.6), and there is no database. What
+# differs is in four places, each behind bootstrap_runtime: the address (bootstrap_url), the mark of a
+# project of this builder (a file on DDEV, the claim of the x-webship block elsewhere), the version
+# served (in that file on DDEV, `bootstrap_version` of the x-webship block elsewhere), and how a
+# project is known (bootstrap_is_project).
+#
 # The demo site is static: it has no accounts. The components are not a platform and the container
 # tool has no project type for them, so a project of this builder is recognised by a file
 # (.ddev/config.bootstrap.yaml, written by the builder), and four names are the ones the core's
@@ -28,21 +37,43 @@ readonly BOOTSTRAP_STEPS_VERSION='^2.0.0';
 # Where the demo site lives in the web container.
 readonly BOOTSTRAP_SITE='/var/www/html/site';
 
+# The runtimes a demo site is built on. Lando and Docksal are runtimes of the workspace too, not
+# proven for this builder yet: it says so and stops, rather than build there by accident.
+readonly BOOTSTRAP_RUNTIMES='ddev docker podman kubernetes';
+
 # A static site has no accounts: the list is empty.
 function set_bootstrap_users() {
   users=();
 }
 
-# Is this folder a project of the Bootstrap builder? The builder leaves .ddev/config.bootstrap.yaml in it.
+# The runtime of the project in this folder, or of a new build (--runtime, else the workspace's
+# setting, else DDEV). A core without the runtime layer has DDEV only.
+function bootstrap_runtime() {
+  if declare -f runtime_of > /dev/null ; then runtime_of ; else echo 'ddev' ; fi
+}
+
+# The address of the site in this folder: https://<name>.ddev.site on DDEV, http://127.0.0.1:<port>
+# on Docker Compose and Podman, the node's address and a port on Kubernetes. Asked after `ddev config`.
+function bootstrap_url() {
+  if declare -f rt_url > /dev/null ; then rt_url ; else echo "https://${PROJECT_NAME}.ddev.site" ; fi
+}
+
+# Is this folder a project of the Bootstrap builder? On DDEV the builder leaves
+# .ddev/config.bootstrap.yaml in it; on another runtime it claims the project (`platform: bootstrap`
+# in the x-webship block).
 function bootstrap_is_project() {
   local project_path="$1";
+  if declare -f rt_is_platform > /dev/null ; then rt_is_platform "${project_path}" bootstrap ; return $? ; fi
   [ -f "${project_path}/.ddev/config.bootstrap.yaml" ] ;
 }
 
-# The version of the components a demo site serves (5.3 or 4.6), as the builder wrote it.
+# The version of the components a demo site serves (5.3 or 4.6), as the builder wrote it: in
+# .ddev/config.bootstrap.yaml on DDEV, `bootstrap_version` of the x-webship block elsewhere.
 function bootstrap_served_version() {
-  local project_path="$1";
-  sed -n 's/^# version: //p' "${project_path}/.ddev/config.bootstrap.yaml" 2>/dev/null | head -n 1 ;
+  local project_path="$1" v="" ;
+  v="$(sed -n 's/^# version: //p' "${project_path}/.ddev/config.bootstrap.yaml" 2>/dev/null | head -n 1)" ;
+  if [ -z "${v}" ] && declare -f rt_meta > /dev/null ; then v="$(rt_meta bootstrap_version "${project_path}")" ; fi
+  echo "${v}" ;
 }
 
 # What the container tool is told about the site: the web server serves the pages of the version
@@ -77,7 +108,16 @@ function bootstrap_wait() {
 # site started and checked.
 function bootstrap_build() {
   trim_project_name ;
-  local base_url="https://${PROJECT_NAME}.ddev.site" ;
+  local base_url runtime ;
+  runtime="$(bootstrap_runtime)" ;
+  if [ "${RUNTIME:-_none_}" != '_none_' ] && [ "${RUNTIME}" != "${runtime}" ] ; then
+    echo "--runtime ${RUNTIME} needs a Webship Workspace with the container runtimes (webship/workspace#694): update the workspace, or build on DDEV." ;
+    exit 1 ;
+  fi
+  case " ${BOOTSTRAP_RUNTIMES} " in
+    *" ${runtime} "*) ;;
+    *) echo "The demo site builds on ddev, docker, podman or kubernetes, not on ${runtime} yet: build with --runtime ddev (or docker, podman, kubernetes)." ; exit 1 ;;
+  esac
   local version="${BOOTSTRAP:-${site_bootstrap_version:-5.3}}" ;
   local source="${SOURCE:-${site_source}}" ;
   local ref="${REF:-${site_source_ref:-}}" ;
@@ -88,14 +128,23 @@ function bootstrap_build() {
   cd ${WORKSPACE_ROOT}/${doc_name} || exit 1 ;
 
   drop_database ;
-  rm -rf "${PROJECT_NAME}" ;
+  rm -rf "${PROJECT_NAME:?}" ;
   mkdir -p "${PROJECT_NAME}/site" ;
   cd "${project_path}" || exit 1 ;
 
   # A web server and no database: the site is static pages, served as they are.
   ddev config --project-type=php --docroot="${docroot}" --project-name=${PROJECT_NAME} \
     --omit-containers=db --nodejs-version=$(ddev_nodejs_version) || exit 1 ;
-  bootstrap_write_ddev_config "${project_path}" "${version}" "${source}" "${ref}" || exit 1 ;
+  # The mark of a project of this builder, with the version it serves: DDEV's own file on DDEV, the
+  # claim and a key of the x-webship block on another runtime (what rt_is_platform and rt_meta read).
+  if [ "${runtime}" = 'ddev' ] ; then
+    bootstrap_write_ddev_config "${project_path}" "${version}" "${source}" "${ref}" || exit 1 ;
+  else
+    { declare -f rt_claim > /dev/null && rt_claim bootstrap && { ! declare -f rt_meta_set > /dev/null || rt_meta_set bootstrap_version "${version}" "${project_path}" ; } ; } \
+      || { echo "The project could not be marked as a demo site of the Bootstrap builder (rt_claim, webship/workspace#694)." ; exit 1 ; } ;
+  fi
+  # The address is the runtime's to say, once the project is configured: never a written ddev.site.
+  base_url="$(bootstrap_url)" ;
   ddev_up start -y || exit 1 ;
 
   echo "Getting the demo site: ${source}${ref:+ at ${ref}}" ;
@@ -107,6 +156,9 @@ function bootstrap_build() {
     echo "The demo site has no pages for version ${version} (${docroot}/index.html)." ;
     exit 1 ;
   fi
+  # The demo site's own DDEV project (demo-site/.ddev, for a person who starts it by hand) is not this
+  # project's: it goes, so that nothing in site/ names another project.
+  rm -rf "${project_path:?}/site/.ddev" ;
 
   [ "${ADD_USERS}" == 'yes' ] && echo "--add-users: the demo site is static and has no accounts; nothing is added." ;
 
@@ -117,7 +169,11 @@ function bootstrap_build() {
   else
     ddev stop ;
     echo "${doc_name} ${PROJECT_NAME} is ready: the components of version ${version}.";
-    echo "Serve it with: cd ${PROJECT_NAME} && ddev start   (or build with --install)";
+    if [ "${runtime}" = 'ddev' ] ; then
+      echo "Serve it with: cd ${PROJECT_NAME} && ddev start   (or build with --install)";
+    else
+      echo "Serve it with Start in its row of the dashboard (or build with --install)";
+    fi
   fi
 
   if [ "${LAUNCH}" == 'yes' ] ; then

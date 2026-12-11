@@ -2,7 +2,12 @@
 
 argparse "$@" <<ARGEOF || exit 1
 parser.add_argument('PROJECT_NAME',
-                    help='The name of the project: its folder, its DDEV project and its host name.')
+                    help='The name of the project: its folder, and its project on the container runtime.')
+parser.add_argument('--runtime',
+                    dest='RUNTIME',
+                    default="_none_",
+                    choices=['ddev', 'docker', 'podman', 'kubernetes'],
+                    help='The container runtime to build on: ddev (the default, or container.runtime of settings.yml), docker (Docker Compose), podman or kubernetes.')
 parser.add_argument('-b', '--bootstrap',
                     default="${site_bootstrap_version}",
                     choices=['5.3', '4.6'],
@@ -16,7 +21,7 @@ parser.add_argument('-r', '--ref',
 parser.add_argument('-i', '--install',
                     action='store_true',
                     default=False,
-                    help='Start the site and check that it answers at the address of the project.')
+                    help='Start the site and check that it answers at its address (https://<name>.ddev.site on DDEV, a port of this machine on Docker Compose and Podman, a port of the node on Kubernetes).')
 parser.add_argument('-a', '--add-users',
                     action='store_true',
                     default=False,
