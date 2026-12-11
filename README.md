@@ -207,3 +207,9 @@ so the scenarios of `features/bootstrap-runtimes.feature` tagged `@needs-runtime
 demo site on Docker Compose; the Podman and Kubernetes ones run where such a site is. `tests/fixtures/step-definitions.txt`
 holds the step definitions of the step pack at the version the testing hook pins and of webship-js,
 read from their packages: every phrase an AI item shows must match one of them.
+
+## Languages
+
+The strings this plugin draws are in `i18n/en.json`, written from the sources by the core's extractor, and translated in `i18n/ar.json`, which the manifest's `translations` ships. On a dashboard drawn in Arabic the plugin's menus, pages and settings labels are in Arabic; an older dashboard shows the English text.
+
+After changing a text a person reads, run `WORKSPACE_APP=<core>/core/workspace-app npm run i18n` and add its translation to each catalog: `npm test` fails on a string that is not in the catalogs.

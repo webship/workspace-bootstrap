@@ -1,0 +1,10 @@
+{
+  "--install` from a sites folder": "--install` من مجلد مواقع",
+  ".ddev.site; `--bootstrap 4.6`": ".ddev.site؛ و`--bootstrap 4.6`",
+  "@webship-js/bootstrap-steps in a container, with `bash cmd-bootstrap-project.sh": "@webship-js/bootstrap-steps في حاوية، بالأمر `bash cmd-bootstrap-project.sh",
+  "` sets up webship-js with the step pack on such a site; on any other project that uses": "` يُعدّ webship-js مع حزمة الخطوات على موقع كهذا؛ وعلى أي مشروع آخر يستخدم",
+  "`bash cmd-tools-testing.sh": "`bash cmd-tools-testing.sh",
+  "alerts, notifications, carousels, tooltips, popovers, form states ...) at https://": "التنبيهات والإشعارات والعروض الدوّارة والتلميحات والنوافذ المنبثقة وحالات النماذج ...) على https://",
+  "the components (a Drupal, WordPress or Joomla site with a theme built on them), `bash cmd-tools-testing.sh": "المكوّنات (موقع Drupal أو WordPress أو Joomla بسمة مبنية عليها)، `bash cmd-tools-testing.sh",
+  "Bootstrap": "Bootstrap"
+}
