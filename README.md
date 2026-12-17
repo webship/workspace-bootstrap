@@ -1,5 +1,9 @@
 # @webship.co/workspace-bootstrap
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship.co/workspace-bootstrap) · [GitHub](https://github.com/webship/workspace-bootstrap) · [Issues](https://github.com/webship/workspace-bootstrap/issues) · [Releases](https://github.com/webship/workspace-bootstrap/releases) · [Docs](https://webship.co/docs/webship-workspace/1.0.x/plugins/bootstrap) · [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x)
+<!-- links:end -->
+
 Bootstrap for the [Webship Workspace](https://github.com/webship/workspace) dashboard: a builder
 that serves the components demo site of the
 [Bootstrap step pack](https://github.com/webship/bootstrap-steps) in a container (a page for every
@@ -27,7 +31,7 @@ site the way the static-site plugins do
 ([`@webship.co/workspace-gatsby`](https://github.com/webship/workspace-gatsby),
 [`@webship.co/workspace-astro`](https://github.com/webship/workspace-astro)).
 
-## Use it
+## Install
 
 ```bash
 cd ~/workspace
@@ -36,6 +40,8 @@ bash core/scripts/plugins.sh --activate bootstrap --with-needs    # plugins.boot
 bash core/scripts/plugins.sh --install bootstrap                  # the builder, functions, args, AI items
 bash core/scripts/plugins.sh --configure bootstrap                # nothing to configure: it has no settings file
 ```
+
+Or the same steps with the core's command line, from the workspace: `webship-workspace plugin require bootstrap --with-needs`, then `plugin activate`, `plugin install` (and `plugin configure`) with the same name.
 
 The same four steps are buttons on the dashboard's **Settings → Plugins** page. `--install` is
 idempotent. `--uninstall` removes what it placed; an AI item you edited stays.
@@ -99,6 +105,10 @@ The `workspacePlugin` block in `package.json` is the manifest the installer read
 | Getting the code | `wp core download` | `git clone` of the step pack's repository, in the web container |
 | Accounts | WP-CLI | None: a static site. `--add-users` is taken and adds nothing |
 | Testing | The WordPress pack | The Bootstrap pack, and the tags of the version served; any other site gets it with `--add-steps bootstrap` |
+
+## Users and roles
+
+None: the sites this covers have no sign-in, so no account is needed.
 
 ## The commands
 
